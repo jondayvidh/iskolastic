@@ -33,6 +33,7 @@ let activeAnswers = {};
 let latestAttemptId = null;
 let myFilter = "all";
 let pendingConfirm = null;
+let lastFocus = null;
 let toastTimer = null;
 
 function clone(value){ return JSON.parse(JSON.stringify(value)); }
@@ -317,7 +318,7 @@ function flagQuestion(i,hostKey,focusEl,message){
   const card=document.querySelectorAll("#question-builder-list .builder-question")[i];
   if(card){
     clearQuestionError(card); card.classList.add("invalid");
-    const err=el("p","builder-error",message); err.setAttribute("role","alert");
+    const err=el("p","builder-error",message); err.setAttribute("role","alert");err.prepend(icon("alert"));
     const host=card._refs&&card._refs[hostKey]; if(host) host.after(err); else card.append(err);
     card.scrollIntoView({behavior:"smooth",block:"center"});
     if(focusEl) focusEl.focus({preventScroll:true});
@@ -449,12 +450,18 @@ function showAttempt(id){
 function confirmLeave(){
   if(!activeExamId){showPage("explore");return;}
   pendingConfirm=()=>{activeExamId=null;activeAnswers={};showPage("explore");};
+  lastFocus=document.activeElement;
   document.getElementById("confirm-modal").classList.remove("hidden");
+  document.getElementById("confirm-cancel").focus();
 }
-function closeConfirm(){document.getElementById("confirm-modal").classList.add("hidden");pendingConfirm=null;}
+function closeConfirm(){
+  const modal=document.getElementById("confirm-modal"),wasOpen=!modal.classList.contains("hidden");
+  modal.classList.add("hidden");pendingConfirm=null;
+  if(wasOpen&&lastFocus){lastFocus.focus();lastFocus=null;}
+}
 
 function wireEvents(){
-  document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",e=>{e.preventDefault();showPage(b.dataset.page);}));
+  document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",e=>{e.preventDefault();const page=b.dataset.page;if(page==="create"){if(currentPage==="create")setSidebar(false);else openBuilder();return;}showPage(page);}));
   document.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>b.dataset.action==="create"?openBuilder():showPage(b.dataset.action)));
   document.getElementById("mobile-menu").addEventListener("click",()=>setSidebar(!document.getElementById("sidebar").classList.contains("open")));
   document.addEventListener("click",e=>{const sb=document.getElementById("sidebar");if(sb.classList.contains("open")&&!sb.contains(e.target)&&!e.target.closest("#mobile-menu"))setSidebar(false);});
@@ -474,7 +481,14 @@ function wireEvents(){
   document.getElementById("confirm-cancel").addEventListener("click",closeConfirm);
   document.getElementById("confirm-accept").addEventListener("click",()=>{const fn=pendingConfirm;closeConfirm();if(fn)fn();});
   document.getElementById("confirm-modal").addEventListener("click",e=>{if(e.target.id==="confirm-modal")closeConfirm();});
-  document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeConfirm();setSidebar(false);}});
+  document.addEventListener("keydown",e=>{
+    if(e.key==="Escape"){closeConfirm();setSidebar(false);}
+    if(e.key==="Tab"&&!document.getElementById("confirm-modal").classList.contains("hidden")){
+      const first=document.getElementById("confirm-cancel"),last=document.getElementById("confirm-accept");
+      if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+      else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+    }
+  });
 }
 
 function init(){
