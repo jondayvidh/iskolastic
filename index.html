@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#3E0C1C">
+  <meta name="theme-color" content="#0B0B0C">
   <meta name="description" content="iskolastic — create, practice, and improve through self-directed examinations.">
   <title>iskolastic</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -41,34 +41,34 @@
         <span class="brand-word">isko<span>lastic</span></span>
       </a>
 
-      <div class="workspace-label">WORKSPACE</div>
+      <div class="workspace-label">Workspace</div>
       <nav class="side-nav" aria-label="Main navigation">
-        <button class="nav-link active" data-page="overview"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-home"/></svg></span><span>Overview</span></button>
-        <button class="nav-link" data-page="create"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></span><span>Create examination</span></button>
-        <button class="nav-link" data-page="explore"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-search"/></svg></span><span>Explore examinations</span></button>
-        <button class="nav-link" data-page="my-exams"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-doc"/></svg></span><span>My examinations</span></button>
-        <button class="nav-link" data-page="analytics"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-chart"/></svg></span><span>Results and analytics</span></button>
-        <button class="nav-link" data-page="saved"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-heart"/></svg></span><span>Saved examinations</span></button>
+        <button class="nav-link active" data-page="overview" aria-current="page"><span class="nav-num" aria-hidden="true">01</span><span>Overview</span></button>
+        <button class="nav-link" data-page="create"><span class="nav-num" aria-hidden="true">02</span><span>Create examination</span></button>
+        <button class="nav-link" data-page="explore"><span class="nav-num" aria-hidden="true">03</span><span>Explore examinations</span></button>
+        <button class="nav-link" data-page="my-exams"><span class="nav-num" aria-hidden="true">04</span><span>My examinations</span></button>
+        <button class="nav-link" data-page="analytics"><span class="nav-num" aria-hidden="true">05</span><span>Results and analytics</span></button>
+        <button class="nav-link" data-page="saved"><span class="nav-num" aria-hidden="true">06</span><span>Saved examinations</span></button>
       </nav>
 
       <div class="sidebar-bottom">
         <div class="sidebar-note">
-          <div class="note-spark"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-spark"/></svg></div>
+          <span class="note-mark" aria-hidden="true">*</span>
           <strong>Consistent practice.</strong>
           <p>Each attempt contributes to a deeper understanding of the material.</p>
         </div>
-        <button class="profile-button" type="button">
+        <div class="profile-button">
           <span class="avatar">JD</span>
           <span class="profile-copy"><strong>My profile</strong><small>Personal workspace</small></span>
-        </button>
+        </div>
       </div>
     </aside>
 
     <main class="main-area">
       <header class="topbar">
-        <button class="mobile-menu" id="mobile-menu" aria-label="Open navigation"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg></button>
+        <button class="mobile-menu" id="mobile-menu" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg></button>
         <div class="breadcrumb"><span>Workspace</span><span class="crumb-slash">/</span><strong id="current-page-label">Overview</strong></div>
-        <div class="topbar-right"><span class="top-avatar">JD</span></div>
+        <div class="topbar-right"><span class="page-index" id="page-index" aria-hidden="true">01 / 06</span><span class="top-avatar">JD</span></div>
       </header>
 
       <div class="content-wrap">
@@ -112,6 +112,7 @@
 
         <section class="page" id="page-create">
           <div class="page-heading">
+            <span class="page-no" aria-hidden="true">02</span>
             <div><div class="eyebrow">EXAMINATION BUILDER</div><h1 id="builder-heading">Create examination</h1><p class="page-intro">Convert notes and lessons into a practice examination that can be reused at any time.</p></div>
             <button class="button button-soft" id="back-to-overview"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow-left"/></svg> Back to overview</button>
           </div>
@@ -138,7 +139,7 @@
         </section>
 
         <section class="page" id="page-explore">
-          <div class="page-heading"><div><div class="eyebrow">AVAILABLE EXAMINATIONS</div><h1>Explore exams</h1><p class="page-intro">Select an examination, assess your understanding, and review the results.</p></div></div>
+          <div class="page-heading"><span class="page-no" aria-hidden="true">03</span><div><div class="eyebrow">AVAILABLE EXAMINATIONS</div><h1>Explore exams</h1><p class="page-intro">Select an examination, assess your understanding, and review the results.</p></div></div>
           <div class="library-controls">
             <label class="search-field"><span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-search"/></svg></span><input id="explore-search" type="search" placeholder="Search by title or subject" aria-label="Search examinations"></label>
             <select id="explore-subject" aria-label="Filter by subject"><option value="">All subjects</option></select>
@@ -149,13 +150,13 @@
         </section>
 
         <section class="page" id="page-my-exams">
-          <div class="page-heading"><div><div class="eyebrow">EXAMINATION LIBRARY</div><h1>My examinations</h1><p class="page-intro">Manage the examinations you have created.</p></div><button class="button button-primary" data-action="create"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg> Create examination</button></div>
+          <div class="page-heading"><span class="page-no" aria-hidden="true">04</span><div><div class="eyebrow">EXAMINATION LIBRARY</div><h1>My examinations</h1><p class="page-intro">Manage the examinations you have created.</p></div><button class="button button-primary" data-action="create"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg> Create examination</button></div>
           <div class="segmented" id="my-exam-tabs"><button class="selected" data-filter="all">All <span id="my-count-all">0</span></button><button data-filter="published">Published</button><button data-filter="draft">Drafts</button></div>
           <div class="exam-grid" id="my-exams-grid"></div>
         </section>
 
         <section class="page" id="page-analytics">
-          <div class="page-heading"><div><div class="eyebrow">PERFORMANCE REVIEW</div><h1>Results and analytics</h1><p class="page-intro">Review performance beyond individual scores and monitor progress over time.</p></div></div>
+          <div class="page-heading"><span class="page-no" aria-hidden="true">05</span><div><div class="eyebrow">PERFORMANCE REVIEW</div><h1>Results and analytics</h1><p class="page-intro">Review performance beyond individual scores and monitor progress over time.</p></div></div>
           <div class="stats-grid" id="analytics-stats"></div>
           <div class="analytics-columns">
             <section class="panel"><div class="panel-heading"><div><h3>Score history</h3><p>Most recent completed attempts</p></div></div><div id="score-history"></div></section>
@@ -165,7 +166,7 @@
         </section>
 
         <section class="page" id="page-saved">
-          <div class="page-heading"><div><div class="eyebrow">SHORTLIST</div><h1>Saved exams</h1><p class="page-intro">Examinations saved for later practice.</p></div></div>
+          <div class="page-heading"><span class="page-no" aria-hidden="true">06</span><div><div class="eyebrow">SHORTLIST</div><h1>Saved exams</h1><p class="page-intro">Examinations saved for later practice.</p></div></div>
           <div class="exam-grid" id="saved-grid"></div>
         </section>
 
