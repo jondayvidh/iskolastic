@@ -77,7 +77,7 @@ function emptyState(symbol,title,copy,actionLabel,action){
 }
 function toast(message,isError=false){
   const box=document.getElementById("toast"); box.textContent=message;
-  box.style.background=isError?"var(--burgundy)":"var(--maroon-dark)"; box.classList.add("show");
+  box.classList.toggle("error",isError); box.classList.add("show");
   clearTimeout(toastTimer); toastTimer=setTimeout(()=>box.classList.remove("show"),2800);
 }
 function formatDate(value){
@@ -91,18 +91,24 @@ function getAttempts(id){ return state.attempts.filter(a=>a.examId===id); }
 function plural(n,one,many){ return `${n} ${n===1?one:many}`; }
 function average(values){ return values.length ? Math.round(values.reduce((a,b)=>a+b,0)/values.length) : 0; }
 function pageLabel(page){ return ({overview:"Overview",create:"Create examination",explore:"Explore examinations","my-exams":"My examinations",analytics:"Results and analytics",saved:"Saved examinations",taking:"Practice session",result:"Result"})[page]||"Overview"; }
+const PAGE_NO={overview:1,create:2,explore:3,"my-exams":4,analytics:5,saved:6};
 function showPage(page){
   currentPage=page;
   document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===`page-${page}`));
-  document.querySelectorAll(".nav-link").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
+  document.querySelectorAll(".nav-link").forEach(b=>{const on=b.dataset.page===page;b.classList.toggle("active",on);if(on)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
+  document.getElementById("page-index").textContent=PAGE_NO[page]?`0${PAGE_NO[page]} / 06`:(page==="taking"?"In session":"Review");
   document.getElementById("current-page-label").textContent=pageLabel(page);
-  document.getElementById("sidebar").classList.remove("open");
+  setSidebar(false);
   window.scrollTo({top:0,behavior:"smooth"});
   if(page==="overview") renderOverview();
   if(page==="explore") renderExplore();
   if(page==="my-exams") renderMyExams();
   if(page==="analytics") renderAnalytics();
   if(page==="saved") renderSaved();
+}
+function setSidebar(open){
+  document.getElementById("sidebar").classList.toggle("open",open);
+  document.getElementById("mobile-menu").setAttribute("aria-expanded",String(open));
 }
 function statCard(label,value,foot){
   const card=el("div","stat-card"); card.append(el("div","stat-label",label),el("div","stat-value",value),el("div","stat-foot",foot)); return card;
@@ -300,7 +306,7 @@ function renderBuilderQuestions(){
       const input=el("input");input.value=q.correct||"";input.placeholder="Enter the accepted answer";input.addEventListener("input",()=>q.correct=input.value);correct.append(input);card.append(correct);
       refs.correct=input;
     }
-    const explain=el("label","");explain.style.display="block";explain.style.marginTop="13px";explain.append(el("span","builder-label","Explanation (shown after submission)"));
+    const explain=el("label","builder-explain");explain.append(el("span","builder-label","Explanation (shown after submission)"));
     const exp=el("textarea");exp.value=q.explanation||"";exp.placeholder="Explain the concept or the reason this answer is correct";exp.addEventListener("input",()=>q.explanation=exp.value);explain.append(exp);card.append(explain);
     list.append(card);
   });
@@ -375,10 +381,11 @@ function renderTaking(){
         const letter=LETTERS[oi];
         const button=makeButton("",`answer-option${activeAnswers[i]===letter?" selected":""}`,()=>{
           activeAnswers[i]=letter;
-          card.querySelectorAll(".answer-option").forEach(optionButton=>optionButton.classList.remove("selected"));
-          button.classList.add("selected");
+          card.querySelectorAll(".answer-option").forEach(optionButton=>{optionButton.classList.remove("selected");optionButton.setAttribute("aria-pressed","false");});
+          button.classList.add("selected");button.setAttribute("aria-pressed","true");
           updateTakingProgress(exam);
         });
+        button.setAttribute("aria-pressed",String(activeAnswers[i]===letter));
         button.append(el("span","option-letter",letter),el("span","",option));opts.append(button);
       });card.append(opts);
     }else{
@@ -426,10 +433,11 @@ function renderResult(attempt){
   [[attempt.correct,"Correct answers"],[attempt.total-attempt.correct,"Incorrect responses"],[attempt.total,"Total questions"]].forEach(([v,l])=>{const item=el("div","result-summary-item");item.append(el("strong","",v),el("small","",l));summary.append(item);});
   const review=document.getElementById("result-review");review.replaceChildren();
   attempt.results.forEach((r,i)=>{
-    const card=el("article","review-card"),head=el("div","review-head");const status=el("span",r.correct?"correct":"incorrect");status.append(icon(r.correct?"check":"arrow-up-right"),document.createTextNode(r.correct?"CORRECT":"INCORRECT"));head.append(el("span","",`QUESTION ${i+1}`),status);card.append(head,el("p","review-question",r.question.text));
+    const card=el("article","review-card"),head=el("div","review-head");const status=el("span",r.correct?"correct":"incorrect");status.append(icon(r.correct?"check":"x"),document.createTextNode(r.correct?"CORRECT":"INCORRECT"));head.append(el("span","",`QUESTION ${i+1}`),status);card.append(head,el("p","review-question",r.question.text));
     const given=r.question.type==="mcq"||r.question.type==="truefalse"?r.question.options[LETTERS.indexOf(r.answer)]||"—":r.answer;
     const expected=r.question.type==="mcq"||r.question.type==="truefalse"?r.question.options[LETTERS.indexOf(r.question.correct)]||"—":r.question.correct;
-    card.append(el("p","review-answer",`Your response: ${given}`),el("p","review-answer",`Correct answer: ${expected}`));
+    const answerRow=(label,value,cls)=>{const p=el("p",`review-answer ${cls}`);p.append(el("b","",label),el("span","",value));return p;};
+    card.append(answerRow("Your response",given,r.correct?"is-given":"is-given is-wrong"),answerRow("Correct answer",expected,"is-expected"));
     if(r.question.explanation)card.append(el("div","review-explanation",r.question.explanation));
     review.append(card);
   });
@@ -448,7 +456,8 @@ function closeConfirm(){document.getElementById("confirm-modal").classList.add("
 function wireEvents(){
   document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",e=>{e.preventDefault();showPage(b.dataset.page);}));
   document.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>b.dataset.action==="create"?openBuilder():showPage(b.dataset.action)));
-  document.getElementById("mobile-menu").addEventListener("click",()=>document.getElementById("sidebar").classList.toggle("open"));
+  document.getElementById("mobile-menu").addEventListener("click",()=>setSidebar(!document.getElementById("sidebar").classList.contains("open")));
+  document.addEventListener("click",e=>{const sb=document.getElementById("sidebar");if(sb.classList.contains("open")&&!sb.contains(e.target)&&!e.target.closest("#mobile-menu"))setSidebar(false);});
   document.getElementById("back-to-overview").addEventListener("click",()=>showPage("overview"));
   document.getElementById("add-question").addEventListener("click",()=>{builderQuestions.push(blankQuestion());renderBuilderQuestions();});
   document.getElementById("exam-form").addEventListener("submit",e=>{e.preventDefault();saveBuilder("published");});
@@ -465,7 +474,7 @@ function wireEvents(){
   document.getElementById("confirm-cancel").addEventListener("click",closeConfirm);
   document.getElementById("confirm-accept").addEventListener("click",()=>{const fn=pendingConfirm;closeConfirm();if(fn)fn();});
   document.getElementById("confirm-modal").addEventListener("click",e=>{if(e.target.id==="confirm-modal")closeConfirm();});
-  document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeConfirm();document.getElementById("sidebar").classList.remove("open");}});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeConfirm();setSidebar(false);}});
 }
 
 function init(){
