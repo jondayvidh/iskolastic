@@ -36,6 +36,78 @@ let pendingConfirm = null;
 let lastFocus = null;
 let toastTimer = null;
 
+/* ---------- motion helpers ---------- */
+const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+const navQuery = window.matchMedia("(max-width: 900px)");
+const reducedMotion = () => motionQuery.matches;
+const scrollBehavior = () => reducedMotion() ? "auto" : "smooth";
+const scrollLocks = new Set();
+function lockScroll(key,on){
+  if(on) scrollLocks.add(key); else scrollLocks.delete(key);
+  document.documentElement.classList.toggle("scroll-locked",scrollLocks.size>0);
+}
+function scrollToTop(smooth){
+  try { window.scrollTo({top:0,behavior:smooth&&!reducedMotion()?"smooth":"instant"}); }
+  catch(error){ window.scrollTo(0,0); }
+}
+/* Restart a one-shot CSS animation by class; the class is removed when it ends. */
+function pulse(node,cls){
+  node.classList.remove(cls); void node.getBoundingClientRect(); node.classList.add(cls);
+  if(node._pulseEnd) node.removeEventListener("animationend",node._pulseEnd);
+  node._pulseEnd=e=>{ if(e.target!==node) return; node.classList.remove(cls); node.removeEventListener("animationend",node._pulseEnd); };
+  node.addEventListener("animationend",node._pulseEnd);
+}
+/* Staggered entrance for freshly rendered content (tab switches, new rows). */
+function enter(node,step=0){
+  node.style.setProperty("--d",`${Math.min(step,6)*40}ms`);
+  node.classList.add("enter");
+  const done=e=>{ if(e.target!==node) return; node.classList.remove("enter"); node.style.removeProperty("--d"); node.removeEventListener("animationend",done); };
+  node.addEventListener("animationend",done);
+}
+function setLabel(id,text){
+  const node=document.getElementById(id);
+  if(node.textContent===text) return;
+  node.textContent=text; pulse(node,"text-in");
+}
+
+/* ---------- scroll reveals ---------- */
+const REVEAL_TARGETS=[
+  ".page-no",".page-heading .eyebrow",".page-heading h1",".page-heading .page-intro",".page-heading > .button",
+  ".welcome-row .eyebrow",".welcome-row h1",".welcome-row .page-intro",".welcome-orbit",
+  ".quick-card",".section-heading",".stat-card",".panel",".bottom-tip",
+  ".library-controls",".results-caption",".segmented",".exam-card",
+  ".builder-toolbar",".builder-question",
+  ".taking-title",".progress-track","#taking-questions",
+  ".result-page-top",".result-summary-item",".review-card"
+].join(",");
+const REVEAL_STEP=45, REVEAL_MAX_STEPS=6, REVEAL_DURATION=380;
+let revealObserver=null;
+function revealEnabled(){ return "IntersectionObserver" in window && !reducedMotion(); }
+function clearReveal(node){
+  clearTimeout(node._revealTimer);
+  node.removeAttribute("data-reveal"); node.classList.remove("is-in"); node.style.removeProperty("--d");
+}
+function showReveal(node,step){
+  const delay=Math.min(step,REVEAL_MAX_STEPS)*REVEAL_STEP;
+  node.style.setProperty("--d",`${delay}ms`);
+  node.classList.add("is-in");
+  node._revealTimer=setTimeout(()=>clearReveal(node),REVEAL_DURATION+delay+120);
+}
+function onReveal(entries){
+  const batch=entries.filter(e=>e.isIntersecting).map(e=>e.target);
+  batch.sort((a,b)=>a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1);
+  batch.forEach((node,i)=>{ revealObserver.unobserve(node); showReveal(node,i); });
+}
+/* replay=true on view changes; false when the same view re-renders (no re-animation). */
+function registerReveals(page,replay){
+  if(revealObserver) revealObserver.disconnect();
+  document.querySelectorAll("[data-reveal]").forEach(clearReveal);
+  const root=document.getElementById(`page-${page}`);
+  if(!root||!replay||!revealEnabled()) return;
+  if(!revealObserver) revealObserver=new IntersectionObserver(onReveal,{rootMargin:"0px 0px -6% 0px",threshold:0.01});
+  root.querySelectorAll(REVEAL_TARGETS).forEach(node=>{ node.setAttribute("data-reveal",""); revealObserver.observe(node); });
+}
+
 function clone(value){ return JSON.parse(JSON.stringify(value)); }
 function loadState(){
   try {
@@ -64,7 +136,7 @@ function makeButton(label, className, handler){
 const SVG_NS="http://www.w3.org/2000/svg";
 function icon(name){
   const svg=document.createElementNS(SVG_NS,"svg"),use=document.createElementNS(SVG_NS,"use");
-  svg.setAttribute("class","icon");svg.setAttribute("viewBox","0 0 24 24");
+  svg.setAttribute("class",`icon icon-${name}`);svg.setAttribute("viewBox","0 0 24 24");
   svg.setAttribute("aria-hidden","true");svg.setAttribute("focusable","false");
   use.setAttribute("href",`#i-${name}`);svg.append(use);return svg;
 }
@@ -94,22 +166,31 @@ function average(values){ return values.length ? Math.round(values.reduce((a,b)=
 function pageLabel(page){ return ({overview:"Overview",create:"Create examination",explore:"Explore examinations","my-exams":"My examinations",analytics:"Results and analytics",saved:"Saved examinations",taking:"Practice session",result:"Result"})[page]||"Overview"; }
 const PAGE_NO={overview:1,create:2,explore:3,"my-exams":4,analytics:5,saved:6};
 function showPage(page){
+  const changed=page!==currentPage;
   currentPage=page;
   document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===`page-${page}`));
   document.querySelectorAll(".nav-link").forEach(b=>{const on=b.dataset.page===page;b.classList.toggle("active",on);if(on)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
-  document.getElementById("page-index").textContent=PAGE_NO[page]?`0${PAGE_NO[page]} / 06`:(page==="taking"?"In session":"Review");
-  document.getElementById("current-page-label").textContent=pageLabel(page);
-  setSidebar(false);
-  window.scrollTo({top:0,behavior:"smooth"});
+  setLabel("page-index",PAGE_NO[page]?`0${PAGE_NO[page]} / 06`:(page==="taking"?"In session":"Review"));
+  setLabel("current-page-label",pageLabel(page));
+  setSidebar(false,{restoreFocus:document.getElementById("sidebar").contains(document.activeElement)});
+  scrollToTop(!changed);
   if(page==="overview") renderOverview();
   if(page==="explore") renderExplore();
   if(page==="my-exams") renderMyExams();
   if(page==="analytics") renderAnalytics();
   if(page==="saved") renderSaved();
+  registerReveals(page,changed);
 }
-function setSidebar(open){
-  document.getElementById("sidebar").classList.toggle("open",open);
-  document.getElementById("mobile-menu").setAttribute("aria-expanded",String(open));
+function setSidebar(open,{restoreFocus=false}={}){
+  const sidebar=document.getElementById("sidebar"),scrim=document.getElementById("nav-scrim"),toggle=document.getElementById("mobile-menu"),main=document.querySelector(".main-area");
+  const next=Boolean(open)&&navQuery.matches, was=sidebar.classList.contains("open");
+  sidebar.classList.toggle("open",next);
+  scrim.classList.toggle("open",next);
+  main.toggleAttribute("inert",next);
+  toggle.setAttribute("aria-expanded",String(next));
+  toggle.setAttribute("aria-label",next?"Close navigation":"Open navigation");
+  lockScroll("nav",next);
+  if(was&&!next&&restoreFocus&&navQuery.matches) toggle.focus({preventScroll:true});
 }
 function statCard(label,value,foot){
   const card=el("div","stat-card"); card.append(el("div","stat-label",label),el("div","stat-value",value),el("div","stat-foot",foot)); return card;
@@ -144,7 +225,7 @@ function examCard(exam,showOwnerActions=false){
   const card=el("article","exam-card");
   const top=el("div","exam-card-top"); top.append(iconBox("subject-icon",iconFor(exam.subject)));
   const saved=state.savedIds.includes(exam.id);
-  const save=iconButton("heart",saved?"card-menu saved":"card-menu",saved?"Remove from saved examinations":"Save examination",()=>toggleSaved(exam.id));
+  const save=iconButton("heart",saved?"card-menu saved":"card-menu",saved?"Remove from saved examinations":"Save examination",()=>toggleSaved(exam.id,save));
   save.setAttribute("aria-pressed",String(saved)); if(saved) save.querySelector(".icon").classList.add("is-filled"); top.append(save);
   card.append(top,el("div","exam-subject",exam.subject||"GENERAL"),el("h3","",exam.title),el("p","exam-description",exam.description||"A self-directed practice examination."));
   const meta=el("div","exam-meta"); meta.append(el("span","",plural(exam.questions.length,"question","questions")),el("span","",plural(getAttempts(exam.id).length,"attempt","attempts")));
@@ -193,10 +274,25 @@ function renderSaved(){
   if(!list.length) grid.append(emptyState("heart","No saved examinations","Save examinations from the Explore examinations page for quick access.","Explore examinations",()=>showPage("explore")));
   else list.forEach(e=>grid.append(examCard(e)));
 }
-function toggleSaved(id){
-  state.savedIds=state.savedIds.includes(id)?state.savedIds.filter(x=>x!==id):[...state.savedIds,id];
-  persist(); toast(state.savedIds.includes(id)?"Added to saved examinations.":"Removed from saved examinations.");
-  if(currentPage==="explore") renderExplore(); if(currentPage==="saved") renderSaved();
+function setSavedVisual(button,saved){
+  button.classList.toggle("saved",saved);
+  button.setAttribute("aria-pressed",String(saved));
+  button.setAttribute("aria-label",saved?"Remove from saved examinations":"Save examination");
+  const glyph=button.querySelector(".icon");
+  if(glyph){ glyph.classList.toggle("is-filled",saved); if(saved) pulse(glyph,"pop"); }
+}
+function toggleSaved(id,button){
+  const saved=!state.savedIds.includes(id);
+  state.savedIds=saved?[...state.savedIds,id]:state.savedIds.filter(x=>x!==id);
+  persist(); toast(saved?"Added to saved examinations.":"Removed from saved examinations.");
+  if(currentPage==="saved"&&!saved){
+    const card=button&&button.closest(".exam-card");
+    if(card&&!reducedMotion()){ card.classList.add("is-leaving"); setTimeout(()=>{ if(currentPage==="saved") renderSaved(); },220); }
+    else renderSaved();
+    return;
+  }
+  if(button&&button.isConnected) setSavedVisual(button,saved);
+  else if(currentPage==="explore") renderExplore();
 }
 function renderAnalytics(){
   const attempts=state.attempts, avg=average(attempts.map(a=>a.percent));
@@ -209,18 +305,18 @@ function renderAnalytics(){
   const sorted=[...attempts].sort((a,b)=>new Date(b.completedAt)-new Date(a.completedAt)).slice(0,7).reverse();
   const history=document.getElementById("score-history"); history.replaceChildren();
   if(!sorted.length) history.append(emptyState("chart","No scores available","Score history will appear after the first completed examination."));
-  else sorted.forEach(a=>{
+  else sorted.forEach((a,bi)=>{
     const row=el("div","score-bar-row"); row.append(el("span","",formatDate(a.completedAt)));
-    const track=el("div","bar-track"),fill=el("i"); fill.style.width=`${a.percent}%`; track.append(fill);
+    const track=el("div","bar-track"),fill=el("i"); fill.style.width=`${a.percent}%`; fill.style.setProperty("--bi",bi); track.append(fill);
     row.append(track,el("strong","",`${a.percent}%`)); history.append(row);
   });
   const groups={}; attempts.forEach(a=>{const exam=getExam(a.examId);const key=exam?.subject||"General";(groups[key]??=[]).push(a.percent);});
   const subjectBox=document.getElementById("subject-performance"); subjectBox.replaceChildren();
   const subjects=Object.entries(groups).sort((a,b)=>average(b[1])-average(a[1]));
   if(!subjects.length) subjectBox.append(emptyState("sigma","No subject data available","Complete several examinations to compare performance by subject."));
-  else subjects.forEach(([name,scores])=>{
+  else subjects.forEach(([name,scores],bi)=>{
     const row=el("div","score-bar-row"); row.append(el("span","",name));
-    const track=el("div","bar-track"),fill=el("i"); fill.style.width=`${average(scores)}%`; track.append(fill);
+    const track=el("div","bar-track"),fill=el("i"); fill.style.width=`${average(scores)}%`; fill.style.setProperty("--bi",bi); track.append(fill);
     row.append(track,el("strong","",`${average(scores)}%`)); subjectBox.append(row);
   });
   const table=document.getElementById("attempt-history"); table.replaceChildren();
@@ -235,6 +331,7 @@ function renderAnalytics(){
 
 function openBuilder(exam=null){
   document.getElementById("exam-form").reset();
+  document.getElementById("exam-title").removeAttribute("aria-invalid");
   document.getElementById("builder-heading").textContent=exam?"Edit examination":"Create examination";
   document.getElementById("exam-title").value=exam?.title||"";
   document.getElementById("exam-subject").value=exam?.subject||"";
@@ -248,7 +345,7 @@ let builderQuestions=[];
 function blankQuestion(){return {type:"mcq",text:"",options:["","","",""],correct:"",explanation:""};}
 const TF_OPTIONS=["True","False"];
 function clearQuestionError(card){card.classList.remove("invalid");card.querySelectorAll(".builder-error").forEach(n=>n.remove());}
-function renderBuilderQuestions(){
+function renderBuilderQuestions(opts={}){
   const list=document.getElementById("question-builder-list"); list.replaceChildren();
   document.getElementById("question-count").textContent=builderQuestions.length;
   builderQuestions.forEach((q,index)=>{
@@ -271,7 +368,7 @@ function renderBuilderQuestions(){
       if(q.type==="mcq") q._opts=q.options.slice();
       q.type=next; q.correct="";
       q.options=next==="truefalse"?TF_OPTIONS.slice():next==="short"?[]:(q._opts||["","","",""]);
-      renderBuilderQuestions();
+      renderBuilderQuestions({focusType:index});
     });
     type.append(select); grid.append(prompt,type); card.append(grid);
     if(q.type==="mcq"){
@@ -293,7 +390,7 @@ function renderBuilderQuestions(){
       const group=el("div","option-editor");group.setAttribute("role","radiogroup");group.setAttribute("aria-label","Correct answer");
       const hint=el("p","correct-hint");
       const buttons=TF_OPTIONS.map((text,oi)=>{
-        const b=makeButton("","answer-option",()=>{q.correct=LETTERS[oi];sync();});
+        const b=makeButton("","answer-option",()=>{q.correct=LETTERS[oi];sync();pulse(b.querySelector(".option-letter"),"pop");});
         b.setAttribute("role","radio");b.append(el("span","option-letter",LETTERS[oi]),el("span","",text));return b;
       });
       const sync=()=>{
@@ -311,16 +408,45 @@ function renderBuilderQuestions(){
     const exp=el("textarea");exp.value=q.explanation||"";exp.placeholder="Explain the concept or the reason this answer is correct";exp.addEventListener("input",()=>q.explanation=exp.value);explain.append(exp);card.append(explain);
     list.append(card);
   });
+  if(opts.enter!==undefined&&list.children[opts.enter]) enter(list.children[opts.enter]);
+  if(opts.focusType!==undefined) list.children[opts.focusType]?.querySelector("select")?.focus({preventScroll:true});
 }
-function moveQuestion(index,delta){const target=index+delta;if(target<0||target>=builderQuestions.length)return;[builderQuestions[index],builderQuestions[target]]=[builderQuestions[target],builderQuestions[index]];renderBuilderQuestions();}
-function removeQuestion(index){if(builderQuestions.length===1){toast("An examination requires at least one question.",true);return;}builderQuestions.splice(index,1);renderBuilderQuestions();}
+function moveQuestion(index,delta){
+  const target=index+delta;if(target<0||target>=builderQuestions.length)return;
+  const list=document.getElementById("question-builder-list");
+  const before=[...list.children].map(card=>card.getBoundingClientRect().top);
+  [builderQuestions[index],builderQuestions[target]]=[builderQuestions[target],builderQuestions[index]];
+  renderBuilderQuestions();
+  const cards=[...list.children];
+  cards[target]?.querySelector(`.question-actions .icon-button:nth-child(${delta<0?1:2})`)?.focus({preventScroll:true});
+  if(reducedMotion()||typeof cards[0]?.animate!=="function")return;
+  /* FLIP: both cards glide from their old positions to their new ones */
+  [[target,before[index],true],[index,before[target],false]].forEach(([i,from,moving])=>{
+    const card=cards[i];if(!card)return;
+    const dy=from-card.getBoundingClientRect().top;if(!dy)return;
+    if(moving)card.classList.add("moving");
+    const run=card.animate([{transform:`translateY(${dy}px)`},{transform:"none"}],{duration:320,easing:"cubic-bezier(.65,0,.35,1)"});
+    const finish=()=>card.classList.remove("moving");
+    run.finished.then(finish,finish);
+  });
+}
+function removeQuestion(index){
+  const list=document.getElementById("question-builder-list");
+  const pending=list.querySelectorAll(".is-leaving").length;
+  if(builderQuestions.length-pending<=1){toast("An examination requires at least one question.",true);return;}
+  const q=builderQuestions[index],card=list.children[index];
+  const commit=()=>{const i=builderQuestions.indexOf(q);if(i<0)return;builderQuestions.splice(i,1);renderBuilderQuestions();};
+  if(!card||reducedMotion()){commit();return;}
+  card.classList.add("is-leaving");
+  setTimeout(commit,200);
+}
 function flagQuestion(i,hostKey,focusEl,message){
   const card=document.querySelectorAll("#question-builder-list .builder-question")[i];
   if(card){
-    clearQuestionError(card); card.classList.add("invalid");
+    clearQuestionError(card); void card.getBoundingClientRect(); card.classList.add("invalid");
     const err=el("p","builder-error",message); err.setAttribute("role","alert");err.prepend(icon("alert"));
     const host=card._refs&&card._refs[hostKey]; if(host) host.after(err); else card.append(err);
-    card.scrollIntoView({behavior:"smooth",block:"center"});
+    card.scrollIntoView({behavior:scrollBehavior(),block:"center"});
     if(focusEl) focusEl.focus({preventScroll:true});
   }
   toast(message,true);
@@ -328,7 +454,8 @@ function flagQuestion(i,hostKey,focusEl,message){
 function validateBuilder(){
   document.querySelectorAll("#question-builder-list .builder-question").forEach(clearQuestionError);
   const title=document.getElementById("exam-title").value.trim();
-  if(!title){toast("Enter an examination title.",true);document.getElementById("exam-title").focus();return null;}
+  const titleInput=document.getElementById("exam-title");titleInput.removeAttribute("aria-invalid");
+  if(!title){toast("Enter an examination title.",true);titleInput.setAttribute("aria-invalid","true");pulse(titleInput,"pulse");titleInput.focus();return null;}
   if(!builderQuestions.length){toast("Add at least one question.",true);return null;}
   const cards=document.querySelectorAll("#question-builder-list .builder-question");
   for(let i=0;i<builderQuestions.length;i++){
@@ -383,7 +510,7 @@ function renderTaking(){
         const button=makeButton("",`answer-option${activeAnswers[i]===letter?" selected":""}`,()=>{
           activeAnswers[i]=letter;
           card.querySelectorAll(".answer-option").forEach(optionButton=>{optionButton.classList.remove("selected");optionButton.setAttribute("aria-pressed","false");});
-          button.classList.add("selected");button.setAttribute("aria-pressed","true");
+          button.classList.add("selected");button.setAttribute("aria-pressed","true");pulse(button.querySelector(".option-letter"),"pop");
           updateTakingProgress(exam);
         });
         button.setAttribute("aria-pressed",String(activeAnswers[i]===letter));
@@ -395,7 +522,7 @@ function renderTaking(){
     container.append(card);
   });
   const jump=document.getElementById("question-jump-list");jump.replaceChildren();const grid=el("div","jump-grid");
-  exam.questions.forEach((_,i)=>grid.append(makeButton(String(i+1),"",()=>document.getElementById(`take-q-${i}`).scrollIntoView({behavior:"smooth",block:"start"}))));
+  exam.questions.forEach((_,i)=>grid.append(makeButton(String(i+1),"",()=>{const target=document.getElementById(`take-q-${i}`);target.scrollIntoView({behavior:scrollBehavior(),block:"start"});pulse(target,"flash");})));
   jump.append(grid);updateTakingProgress(exam);
 }
 function typeLabel(type){return type==="mcq"?"MULTIPLE CHOICE":type==="truefalse"?"TRUE OR FALSE":"IDENTIFICATION";}
@@ -405,7 +532,7 @@ function isAnswered(answer){
 function updateTakingProgress(exam){
   const answered=exam.questions.filter((_,i)=>isAnswered(activeAnswers[i])).length;
   document.getElementById("taking-progress").textContent=`${answered} of ${exam.questions.length} answered`;
-  document.getElementById("taking-progress-bar").style.width=`${answered/exam.questions.length*100}%`;
+  document.getElementById("taking-progress-bar").style.setProperty("--p",String(answered/exam.questions.length));
   const buttons=document.querySelectorAll("#question-jump-list button");
   buttons.forEach((b,i)=>b.classList.toggle("done",isAnswered(activeAnswers[i])));
 }
@@ -451,28 +578,49 @@ function confirmLeave(){
   if(!activeExamId){showPage("explore");return;}
   pendingConfirm=()=>{activeExamId=null;activeAnswers={};showPage("explore");};
   lastFocus=document.activeElement;
-  document.getElementById("confirm-modal").classList.remove("hidden");
+  document.getElementById("confirm-modal").classList.add("is-open");
+  lockScroll("modal",true);
   document.getElementById("confirm-cancel").focus();
 }
 function closeConfirm(){
-  const modal=document.getElementById("confirm-modal"),wasOpen=!modal.classList.contains("hidden");
-  modal.classList.add("hidden");pendingConfirm=null;
+  const modal=document.getElementById("confirm-modal"),wasOpen=modal.classList.contains("is-open");
+  modal.classList.remove("is-open");lockScroll("modal",false);pendingConfirm=null;
   if(wasOpen&&lastFocus){lastFocus.focus();lastFocus=null;}
 }
 
 function wireEvents(){
-  document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",e=>{e.preventDefault();const page=b.dataset.page;if(page==="create"){if(currentPage==="create")setSidebar(false);else openBuilder();return;}showPage(page);}));
+  const toggle=document.getElementById("mobile-menu"),sidebar=document.getElementById("sidebar"),modal=document.getElementById("confirm-modal");
+  document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",e=>{e.preventDefault();const page=b.dataset.page;if(page==="create"){if(currentPage==="create")setSidebar(false,{restoreFocus:true});else openBuilder();return;}showPage(page);}));
   document.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>b.dataset.action==="create"?openBuilder():showPage(b.dataset.action)));
-  document.getElementById("mobile-menu").addEventListener("click",()=>setSidebar(!document.getElementById("sidebar").classList.contains("open")));
-  document.addEventListener("click",e=>{const sb=document.getElementById("sidebar");if(sb.classList.contains("open")&&!sb.contains(e.target)&&!e.target.closest("#mobile-menu"))setSidebar(false);});
+  toggle.addEventListener("click",()=>setSidebar(toggle.getAttribute("aria-expanded")!=="true"));
+  document.getElementById("nav-scrim").addEventListener("click",()=>setSidebar(false,{restoreFocus:true}));
+  /* crossing the breakpoint (rotation, resize): close the drawer and skip the slide */
+  const onNavQuery=()=>{
+    const root=document.documentElement;
+    root.classList.add("no-transition");setSidebar(false);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.remove("no-transition")));
+  };
+  if(navQuery.addEventListener)navQuery.addEventListener("change",onNavQuery);else navQuery.addListener(onNavQuery);
+  const onMotionQuery=()=>{if(!revealEnabled())registerReveals(currentPage,false);};
+  if(motionQuery.addEventListener)motionQuery.addEventListener("change",onMotionQuery);else motionQuery.addListener(onMotionQuery);
   document.getElementById("back-to-overview").addEventListener("click",()=>showPage("overview"));
-  document.getElementById("add-question").addEventListener("click",()=>{builderQuestions.push(blankQuestion());renderBuilderQuestions();});
+  document.getElementById("add-question").addEventListener("click",()=>{
+    builderQuestions.push(blankQuestion());
+    renderBuilderQuestions({enter:builderQuestions.length-1});
+    document.querySelector("#question-builder-list .builder-question:last-child")?.scrollIntoView({behavior:scrollBehavior(),block:"center"});
+  });
+  document.getElementById("exam-title").addEventListener("input",e=>e.target.removeAttribute("aria-invalid"));
   document.getElementById("exam-form").addEventListener("submit",e=>{e.preventDefault();saveBuilder("published");});
   document.getElementById("save-draft").addEventListener("click",()=>saveBuilder("draft"));
   document.getElementById("explore-search").addEventListener("input",renderExplore);
   document.getElementById("explore-subject").addEventListener("change",renderExplore);
   document.getElementById("explore-difficulty").addEventListener("change",renderExplore);
-  document.getElementById("my-exam-tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-filter]");if(!b)return;myFilter=b.dataset.filter;document.querySelectorAll("#my-exam-tabs button").forEach(x=>x.classList.toggle("selected",x===b));renderMyExams();});
+  document.getElementById("my-exam-tabs").addEventListener("click",e=>{
+    const b=e.target.closest("button[data-filter]");if(!b||b.dataset.filter===myFilter)return;
+    myFilter=b.dataset.filter;document.querySelectorAll("#my-exam-tabs button").forEach(x=>x.classList.toggle("selected",x===b));
+    renderMyExams();
+    if(!reducedMotion())[...document.getElementById("my-exams-grid").children].slice(0,9).forEach((card,i)=>enter(card,i));
+  });
   document.getElementById("exit-exam").addEventListener("click",confirmLeave);
   document.getElementById("clear-answers").addEventListener("click",()=>{activeAnswers={};renderTaking();toast("Responses cleared.");});
   document.getElementById("submit-attempt").addEventListener("click",submitAttempt);
@@ -480,11 +628,22 @@ function wireEvents(){
   document.getElementById("retake-exam").addEventListener("click",()=>{const id=state.attempts.find(a=>a.id===latestAttemptId)?.examId;if(id)startExam(id);});
   document.getElementById("confirm-cancel").addEventListener("click",closeConfirm);
   document.getElementById("confirm-accept").addEventListener("click",()=>{const fn=pendingConfirm;closeConfirm();if(fn)fn();});
-  document.getElementById("confirm-modal").addEventListener("click",e=>{if(e.target.id==="confirm-modal")closeConfirm();});
+  modal.addEventListener("click",e=>{if(e.target.id==="confirm-modal")closeConfirm();});
   document.addEventListener("keydown",e=>{
-    if(e.key==="Escape"){closeConfirm();setSidebar(false);}
-    if(e.key==="Tab"&&!document.getElementById("confirm-modal").classList.contains("hidden")){
+    const modalOpen=modal.classList.contains("is-open"),navOpen=sidebar.classList.contains("open");
+    if(e.key==="Escape"){
+      if(modalOpen)closeConfirm();
+      else if(navOpen)setSidebar(false,{restoreFocus:true});
+    }
+    if(e.key!=="Tab")return;
+    if(modalOpen){
       const first=document.getElementById("confirm-cancel"),last=document.getElementById("confirm-accept");
+      if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+      else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+    } else if(navOpen){
+      /* the drawer is modal while open: keep Tab inside the toggle and the nav */
+      const items=[toggle,...sidebar.querySelectorAll("a[href],button:not(:disabled)")];
+      const first=items[0],last=items[items.length-1];
       if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
       else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
     }
@@ -492,6 +651,8 @@ function wireEvents(){
 }
 
 function init(){
+  document.querySelectorAll(".nav-link").forEach((b,i)=>b.style.setProperty("--i",i));
   wireEvents();persist();renderOverview();renderExplore();renderMyExams();
+  registerReveals(currentPage,true);
 }
 document.addEventListener("DOMContentLoaded",init);
