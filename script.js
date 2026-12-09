@@ -5,16 +5,6 @@ const SVG_NS="http://www.w3.org/2000/svg";
 const PAGE_LABELS={overview:"Overview",create:"Create examination",explore:"Explore examinations","my-exams":"My examinations",analytics:"Results and analytics",saved:"Saved examinations",taking:"Practice session",result:"Result"};
 const PAGE_NO={overview:1,create:2,explore:3,"my-exams":4,analytics:5,saved:6};
 const PAGE_RENDERERS={overview:renderOverview,explore:renderExplore,"my-exams":renderMyExams,analytics:renderAnalytics,saved:renderSaved};
-const REVEAL_TARGETS=[
-  ".page-no",".page-heading .eyebrow",".page-heading h1",".page-heading .page-intro",".page-heading > .button",
-  ".welcome-row .eyebrow",".welcome-row h1",".welcome-row .page-intro",".welcome-orbit",
-  ".quick-card",".section-heading",".stat-card",".panel",".bottom-tip",
-  ".library-controls",".results-caption",".segmented",".exam-card",
-  ".builder-toolbar",".builder-question",
-  ".taking-title",".progress-track","#taking-questions",
-  ".result-page-top",".result-summary-item",".review-card"
-].join(",");
-const REVEAL_STEP=45,REVEAL_MAX_STEPS=6,REVEAL_DURATION=380;
 const motionQuery=window.matchMedia("(prefers-reduced-motion: reduce)"); const navQuery=window.matchMedia("(max-width: 900px)");
 const scrollLocks=new Set();
 
@@ -44,7 +34,6 @@ const SAMPLE = {
 
 let state=loadState(); let currentPage="overview"; let activeExamId=null; let activeAnswers={}; let latestAttemptId=null;
 let myFilter="all"; let pendingConfirm=null; let lastFocus=null; let toastTimer=null; let builderQuestions=[];
-let revealObserver=null;
 
 function byId(id){return document.getElementById(id);}
 function clone(value){return JSON.parse(JSON.stringify(value));}
@@ -84,7 +73,7 @@ function makeButton(label,className,handler){
 }
 function icon(name){
   const svg=document.createElementNS(SVG_NS,"svg"),use=document.createElementNS(SVG_NS,"use");
-  svg.setAttribute("class",`icon icon-${name}`); svg.setAttribute("viewBox","0 0 24 24"); svg.setAttribute("aria-hidden","true");
+  svg.setAttribute("class","icon"); svg.setAttribute("viewBox","0 0 24 24"); svg.setAttribute("aria-hidden","true");
   svg.setAttribute("focusable","false"); use.setAttribute("href",`#i-${name}`); svg.append(use); return svg;
 }
 function withIcon(button,name){button.append(icon(name));return button;}
@@ -127,40 +116,8 @@ function pulse(node,cls){
   };
   node.addEventListener("animationend",node._pulseEnd);
 }
-function enter(node,step=0){
-  node.style.setProperty("--d",`${Math.min(step,6)*40}ms`); node.classList.add("enter");
-  const done=e=>{
-    if(e.target!==node) return; node.classList.remove("enter"); node.style.removeProperty("--d");
-    node.removeEventListener("animationend",done);
-  };
-  node.addEventListener("animationend",done);
-}
-function setLabel(id,text){
-  const node=byId(id); if(node.textContent===text) return; node.textContent=text; pulse(node,"text-in");
-}
 function trapTab(e,first,last){
   if(document.activeElement!==(e.shiftKey?first:last)) return; e.preventDefault(); (e.shiftKey?last:first).focus();
-}
-
-function revealEnabled(){return "IntersectionObserver" in window&&!reducedMotion();}
-function clearReveal(node){
-  clearTimeout(node._revealTimer); node.removeAttribute("data-reveal"); node.classList.remove("is-in");
-  node.style.removeProperty("--d");
-}
-function showReveal(node,step){
-  const delay=Math.min(step,REVEAL_MAX_STEPS)*REVEAL_STEP; node.style.setProperty("--d",`${delay}ms`);
-  node.classList.add("is-in"); node._revealTimer=setTimeout(()=>clearReveal(node),REVEAL_DURATION+delay+120);
-}
-function onReveal(entries){
-  const batch=entries.filter(e=>e.isIntersecting).map(e=>e.target);
-  batch.sort((a,b)=>a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1);
-  batch.forEach((node,i)=>{revealObserver.unobserve(node);showReveal(node,i);});
-}
-function registerReveals(page,replay){
-  if(revealObserver) revealObserver.disconnect(); document.querySelectorAll("[data-reveal]").forEach(clearReveal);
-  const root=byId(`page-${page}`); if(!root||!replay||!revealEnabled()) return;
-  if(!revealObserver) revealObserver=new IntersectionObserver(onReveal,{rootMargin:"0px 0px -6% 0px",threshold:0.01});
-  root.querySelectorAll(REVEAL_TARGETS).forEach(node=>{node.setAttribute("data-reveal","");revealObserver.observe(node);});
 }
 
 function showPage(page){
@@ -170,10 +127,10 @@ function showPage(page){
     const on=b.dataset.page===page; b.classList.toggle("active",on);
     if(on) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current");
   });
-  setLabel("page-index",PAGE_NO[page]?`0${PAGE_NO[page]} / 06`:(page==="taking"?"In session":"Review"));
-  setLabel("current-page-label",PAGE_LABELS[page]||"Overview");
+  byId("page-index").textContent=PAGE_NO[page]?`0${PAGE_NO[page]} / 06`:(page==="taking"?"In session":"Review");
+  byId("current-page-label").textContent=PAGE_LABELS[page]||"Overview";
   setSidebar(false,{restoreFocus:byId("sidebar").contains(document.activeElement)}); scrollToTop(!changed);
-  PAGE_RENDERERS[page]?.(); registerReveals(page,changed);
+  PAGE_RENDERERS[page]?.();
 }
 function setSidebar(open,{restoreFocus=false}={}){
   const sidebar=byId("sidebar"),scrim=byId("nav-scrim"),toggle=byId("mobile-menu");
@@ -217,7 +174,7 @@ function iconFor(subject=""){
 function examCard(exam,showOwnerActions=false){
   const card=el("article","exam-card"),top=el("div","exam-card-top");
   const save=iconButton("heart","card-menu","Save examination",()=>toggleSaved(exam.id,save));
-  setSavedVisual(save,state.savedIds.includes(exam.id),false); top.append(iconBox("subject-icon",iconFor(exam.subject)),save);
+  setSavedVisual(save,state.savedIds.includes(exam.id)); top.append(iconBox("subject-icon",iconFor(exam.subject)),save);
   card.append(top,el("div","exam-subject",exam.subject||"GENERAL"),el("h3","",exam.title),el("p","exam-description",exam.description||"A self-directed practice examination."));
   const meta=el("div","exam-meta");
   meta.append(el("span","",plural(exam.questions.length,"question","questions")),el("span","",plural(getAttempts(exam.id).length,"attempt","attempts")));
@@ -252,11 +209,10 @@ function renderSaved(){
   if(!list.length) grid.append(emptyState("heart","No saved examinations","Save examinations from the Explore examinations page for quick access.","Explore examinations",()=>showPage("explore")));
   else list.forEach(e=>grid.append(examCard(e)));
 }
-function setSavedVisual(button,saved,animate=true){
+function setSavedVisual(button,saved){
   button.classList.toggle("saved",saved); button.setAttribute("aria-pressed",String(saved));
   button.setAttribute("aria-label",saved?"Remove from saved examinations":"Save examination");
   const glyph=button.querySelector(".icon"); if(!glyph) return; glyph.classList.toggle("is-filled",saved);
-  if(saved&&animate) pulse(glyph,"pop");
 }
 function toggleSaved(id,button){
   const saved=!state.savedIds.includes(id); state.savedIds=saved?[...state.savedIds,id]:state.savedIds.filter(x=>x!==id);
@@ -271,9 +227,9 @@ function toggleSaved(id,button){
   if(button&&button.isConnected) setSavedVisual(button,saved); else if(currentPage==="explore") renderExplore();
 }
 
-function barRow(label,percent,index){
+function barRow(label,percent){
   const row=el("div","score-bar-row"),track=el("div","bar-track"),fill=el("i"); fill.style.width=`${percent}%`;
-  fill.style.setProperty("--bi",index); track.append(fill); row.append(el("span","",label),track,el("strong","",`${percent}%`));
+  track.append(fill); row.append(el("span","",label),track,el("strong","",`${percent}%`));
   return row;
 }
 function renderAnalytics(){
@@ -286,12 +242,12 @@ function renderAnalytics(){
   );
   const recent=byRecent(attempts); const history=byId("score-history");history.replaceChildren();
   if(!recent.length) history.append(emptyState("chart","No scores available","Score history will appear after the first completed examination."));
-  else recent.slice(0,7).reverse().forEach((a,i)=>history.append(barRow(formatDate(a.completedAt),a.percent,i))); const groups={};
+  else recent.slice(0,7).reverse().forEach(a=>history.append(barRow(formatDate(a.completedAt),a.percent))); const groups={};
   attempts.forEach(a=>{(groups[getExam(a.examId)?.subject||"General"]??=[]).push(a.percent);});
   const subjectBox=byId("subject-performance");subjectBox.replaceChildren();
   const subjects=Object.entries(groups).sort((a,b)=>average(b[1])-average(a[1]));
   if(!subjects.length) subjectBox.append(emptyState("sigma","No subject data available","Complete several examinations to compare performance by subject."));
-  else subjects.forEach(([name,scores],i)=>subjectBox.append(barRow(name,average(scores),i)));
+  else subjects.forEach(([name,scores])=>subjectBox.append(barRow(name,average(scores))));
   const table=byId("attempt-history");table.replaceChildren();
   if(!recent.length) table.append(emptyState("arrow-up-right","No attempts recorded","Completed examinations and scores will be listed here."));
   else recent.forEach(a=>{
@@ -338,7 +294,7 @@ function addTrueFalseEditor(card,q,refs){
   group.setAttribute("aria-label","Correct answer");
   const buttons=TF_OPTIONS.map((text,oi)=>{
     const button=makeButton("","answer-option",()=>{
-      q.correct=LETTERS[oi]; sync(); pulse(button.querySelector(".option-letter"),"pop");
+      q.correct=LETTERS[oi]; sync();
     });
     button.setAttribute("role","radio"); button.append(el("span","option-letter",LETTERS[oi]),el("span","",text)); return button;
   });
@@ -388,22 +344,13 @@ function buildQuestionCard(q,index){
 function renderBuilderQuestions({enter:enterIndex,focusType}={}){
   const list=byId("question-builder-list"); byId("question-count").textContent=builderQuestions.length;
   list.replaceChildren(...builderQuestions.map(buildQuestionCard));
-  if(enterIndex!==undefined&&list.children[enterIndex]) enter(list.children[enterIndex]);
+  if(enterIndex!==undefined&&list.children[enterIndex]) pulse(list.children[enterIndex],"enter");
   if(focusType!==undefined) list.children[focusType]?.querySelector("select")?.focus({preventScroll:true});
 }
 function moveQuestion(index,delta){
-  const target=index+delta; if(target<0||target>=builderQuestions.length) return; const list=byId("question-builder-list");
-  const before=[...list.children].map(card=>card.getBoundingClientRect().top);
+  const target=index+delta; if(target<0||target>=builderQuestions.length) return;
   [builderQuestions[index],builderQuestions[target]]=[builderQuestions[target],builderQuestions[index]]; renderBuilderQuestions();
-  const cards=[...list.children];
-  cards[target]?.querySelector(`.question-actions .icon-button:nth-child(${delta<0?1:2})`)?.focus({preventScroll:true});
-  if(reducedMotion()||typeof cards[0]?.animate!=="function") return;
-  [[target,before[index],true],[index,before[target],false]].forEach(([i,from,moving])=>{
-    const card=cards[i]; if(!card) return; const dy=from-card.getBoundingClientRect().top; if(!dy) return;
-    if(moving) card.classList.add("moving");
-    const run=card.animate([{transform:`translateY(${dy}px)`},{transform:"none"}],{duration:320,easing:"cubic-bezier(.65,0,.35,1)"});
-    const finish=()=>card.classList.remove("moving"); run.finished.then(finish,finish);
-  });
+  byId("question-builder-list").children[target]?.querySelector(`.question-actions .icon-button:nth-child(${delta<0?1:2})`)?.focus({preventScroll:true});
 }
 function removeQuestion(index){
   const list=byId("question-builder-list"); const pending=list.querySelectorAll(".is-leaving").length;
@@ -418,7 +365,7 @@ function removeQuestion(index){
 function flagQuestion(i,hostKey,focusEl,message){
   const card=builderCards()[i];
   if(card){
-    clearQuestionError(card); void card.getBoundingClientRect(); card.classList.add("invalid");
+    clearQuestionError(card); card.classList.add("invalid");
     const err=el("p","builder-error",message),host=card._refs&&card._refs[hostKey]; err.setAttribute("role","alert");
     err.prepend(icon("alert")); if(host) host.after(err); else card.append(err);
     card.scrollIntoView({behavior:scrollBehavior(),block:"center"}); if(focusEl) focusEl.focus({preventScroll:true});
@@ -429,7 +376,7 @@ function validateBuilder(){
   builderCards().forEach(clearQuestionError); const titleInput=byId("exam-title"),title=titleInput.value.trim();
   titleInput.removeAttribute("aria-invalid");
   if(!title){
-    toast("Enter an examination title.",true); titleInput.setAttribute("aria-invalid","true"); pulse(titleInput,"pulse");
+    toast("Enter an examination title.",true); titleInput.setAttribute("aria-invalid","true");
     titleInput.focus(); return null;
   }
   if(!builderQuestions.length){toast("Add at least one question.",true);return null;}
@@ -485,7 +432,7 @@ function buildTakeQuestion(exam,q,i){
         activeAnswers[i]=letter;
         card.querySelectorAll(".answer-option").forEach(b=>{b.classList.remove("selected");b.setAttribute("aria-pressed","false");});
         button.classList.add("selected"); button.setAttribute("aria-pressed","true");
-        pulse(button.querySelector(".option-letter"),"pop"); updateTakingProgress(exam);
+        updateTakingProgress(exam);
       });
       button.setAttribute("aria-pressed",String(activeAnswers[i]===letter));
       button.append(el("span","option-letter",letter),el("span","",option)); opts.append(button);
@@ -584,7 +531,6 @@ function wireNavigation(){
     const root=document.documentElement; root.classList.add("no-transition"); setSidebar(false);
     requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.remove("no-transition")));
   });
-  onMediaChange(motionQuery,()=>{if(!revealEnabled()) registerReveals(currentPage,false);});
 }
 function wireBuilder(){
   byId("add-question").addEventListener("click",()=>{
@@ -601,7 +547,7 @@ function wireLibrary(){
   byId("my-exam-tabs").addEventListener("click",e=>{
     const b=e.target.closest("button[data-filter]"); if(!b||b.dataset.filter===myFilter) return; myFilter=b.dataset.filter;
     document.querySelectorAll("#my-exam-tabs button").forEach(x=>x.classList.toggle("selected",x===b)); renderMyExams();
-    if(!reducedMotion()) [...byId("my-exams-grid").children].slice(0,9).forEach((card,i)=>enter(card,i));
+    pulse(byId("my-exams-grid"),"enter");
   });
 }
 function wireExam(){
@@ -634,8 +580,7 @@ function wireKeyboard(){
 }
 
 function init(){
-  document.querySelectorAll(".nav-link").forEach((b,i)=>b.style.setProperty("--i",i)); wireNavigation(); wireBuilder();
+  wireNavigation(); wireBuilder();
   wireLibrary(); wireExam(); wireModal(); wireKeyboard(); persist(); renderOverview(); renderExplore(); renderMyExams();
-  registerReveals(currentPage,true);
 }
 document.addEventListener("DOMContentLoaded",init);
