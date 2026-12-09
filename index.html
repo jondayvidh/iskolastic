@@ -38,6 +38,7 @@
   <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></symbol>
 </svg>
   <div class="app-shell">
+    <button class="mobile-menu" id="mobile-menu" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="menu-bar menu-bar-top" d="M4 7h16"/><path class="menu-bar menu-bar-mid" d="M4 12h16"/><path class="menu-bar menu-bar-bot" d="M4 17h16"/></svg></button>
     <aside class="sidebar" id="sidebar">
       <a class="brand" href="#" data-page="overview" aria-label="iskolastic home">
         <span class="brand-word">isko<span>lastic</span></span>
@@ -65,10 +66,10 @@
         </div>
       </div>
     </aside>
+    <div class="nav-scrim" id="nav-scrim" aria-hidden="true"></div>
 
     <main class="main-area">
       <header class="topbar">
-        <button class="mobile-menu" id="mobile-menu" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg></button>
         <div class="breadcrumb"><span>Workspace</span><span class="crumb-slash">/</span><strong id="current-page-label">Overview</strong></div>
         <div class="topbar-right"><span class="page-index" id="page-index" aria-hidden="true">01 / 06</span><span class="top-avatar">JD</span></div>
       </header>
@@ -86,10 +87,10 @@
 
           <div class="quick-actions">
             <button class="quick-card quick-primary" data-action="create">
-              <span class="quick-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></span><span><strong>Create examination</strong><small>Prepare an examination from your study material</small></span><b aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"/></svg></b>
+              <span class="quick-icon"><svg class="icon icon-plus" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></span><span><strong>Create examination</strong><small>Prepare an examination from your study material</small></span><b aria-hidden="true"><svg class="icon icon-arrow-up-right" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"/></svg></b>
             </button>
             <button class="quick-card" data-action="explore">
-              <span class="quick-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-search"/></svg></span><span><strong>Explore examinations</strong><small>Practice with available examinations</small></span><b aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"/></svg></b>
+              <span class="quick-icon"><svg class="icon icon-search" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-search"/></svg></span><span><strong>Explore examinations</strong><small>Practice with available examinations</small></span><b aria-hidden="true"><svg class="icon icon-arrow-up-right" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"/></svg></b>
             </button>
           </div>
 
@@ -101,7 +102,7 @@
 
           <div class="overview-columns">
             <section class="panel recent-panel">
-              <div class="panel-heading"><div><h3>Recent activity</h3><p>Recent practice sessions and examinations created</p></div><button class="text-button" data-action="analytics">View history <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"/></svg></button></div>
+              <div class="panel-heading"><div><h3>Recent activity</h3><p>Recent practice sessions and examinations created</p></div><button class="text-button" data-action="analytics">View history <svg class="icon icon-arrow-up-right" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"/></svg></button></div>
               <div id="recent-activity"></div>
             </section>
             <section class="panel focus-panel">
@@ -109,14 +110,14 @@
               <div id="continue-list"></div>
             </section>
           </div>
-          <div class="bottom-tip"><span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-spark"/></svg></span><p><strong>Study tip</strong> Do not rely on the score alone. Review the explanations, identify difficult topics, and reattempt the examination later.</p></div>
+          <div class="bottom-tip"><span><svg class="icon icon-spark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-spark"/></svg></span><p><strong>Study tip</strong> Do not rely on the score alone. Review the explanations, identify difficult topics, and reattempt the examination later.</p></div>
         </section>
 
         <section class="page" id="page-create">
           <div class="page-heading">
             <span class="page-no" aria-hidden="true">02</span>
             <div><div class="eyebrow">EXAMINATION BUILDER</div><h1 id="builder-heading">Create examination</h1><p class="page-intro">Convert notes and lessons into a practice examination that can be reused at any time.</p></div>
-            <button class="button button-soft" id="back-to-overview"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow-left"/></svg> Back to overview</button>
+            <button class="button button-soft" id="back-to-overview"><svg class="icon icon-arrow-left" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow-left"/></svg> Back to overview</button>
           </div>
           <form id="exam-form" novalidate>
             <div class="panel form-panel">
@@ -130,12 +131,12 @@
             </div>
             <div class="builder-toolbar">
               <div><div class="form-section-title compact"><span class="step-number">02</span><div><h3>Questions <span class="question-count" id="question-count">0</span></h3><p>Add questions and specify the correct answer for each.</p></div></div></div>
-              <button class="button button-outline" type="button" id="add-question"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg> Add question</button>
+              <button class="button button-outline" type="button" id="add-question"><svg class="icon icon-plus" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg> Add question</button>
             </div>
             <div class="question-builder-list" id="question-builder-list"></div>
             <div class="builder-footer">
               <span class="autosave-label">Drafts are stored on this device when saved.</span>
-              <div class="button-row"><button class="button button-soft" type="button" id="save-draft">Save draft</button><button class="button button-primary" type="submit">Publish examination <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"/></svg></button></div>
+              <div class="button-row"><button class="button button-soft" type="button" id="save-draft">Save draft</button><button class="button button-primary" type="submit">Publish examination <svg class="icon icon-arrow-up-right" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"/></svg></button></div>
             </div>
           </form>
         </section>
@@ -143,7 +144,7 @@
         <section class="page" id="page-explore">
           <div class="page-heading"><span class="page-no" aria-hidden="true">03</span><div><div class="eyebrow">AVAILABLE EXAMINATIONS</div><h1>Explore exams</h1><p class="page-intro">Select an examination, assess your understanding, and review the results.</p></div></div>
           <div class="library-controls">
-            <label class="search-field"><span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-search"/></svg></span><input id="explore-search" type="search" placeholder="Search by title or subject" aria-label="Search examinations"></label>
+            <label class="search-field"><span><svg class="icon icon-search" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-search"/></svg></span><input id="explore-search" type="search" placeholder="Search by title or subject" aria-label="Search examinations"></label>
             <select id="explore-subject" aria-label="Filter by subject"><option value="">All subjects</option></select>
             <select id="explore-difficulty" aria-label="Filter by difficulty"><option value="">All difficulty levels</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option><option>Not specified</option></select>
           </div>
@@ -152,7 +153,7 @@
         </section>
 
         <section class="page" id="page-my-exams">
-          <div class="page-heading"><span class="page-no" aria-hidden="true">04</span><div><div class="eyebrow">EXAMINATION LIBRARY</div><h1>My examinations</h1><p class="page-intro">Manage the examinations you have created.</p></div><button class="button button-primary" data-action="create"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg> Create examination</button></div>
+          <div class="page-heading"><span class="page-no" aria-hidden="true">04</span><div><div class="eyebrow">EXAMINATION LIBRARY</div><h1>My examinations</h1><p class="page-intro">Manage the examinations you have created.</p></div><button class="button button-primary" data-action="create"><svg class="icon icon-plus" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg> Create examination</button></div>
           <div class="segmented" id="my-exam-tabs"><button class="selected" data-filter="all">All <span id="my-count-all">0</span></button><button data-filter="published">Published</button><button data-filter="draft">Drafts</button></div>
           <div class="exam-grid" id="my-exams-grid"></div>
         </section>
@@ -173,23 +174,23 @@
         </section>
 
         <section class="page" id="page-taking">
-          <div class="taking-top"><button class="text-button" id="exit-exam"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow-left"/></svg> Exit examination</button><span class="taking-label">PRACTICE SESSION</span><span class="taking-progress" id="taking-progress">0 of 0 answered</span></div>
+          <div class="taking-top"><button class="text-button" id="exit-exam"><svg class="icon icon-arrow-left" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow-left"/></svg> Exit examination</button><span class="taking-label">PRACTICE SESSION</span><span class="taking-progress" id="taking-progress">0 of 0 answered</span></div>
           <div class="taking-layout">
             <div class="taking-main">
               <div class="taking-title"><div class="eyebrow" id="taking-subject">EXAMINATION</div><h1 id="taking-title">Examination title</h1><p id="taking-description"></p></div>
               <div class="progress-track"><span id="taking-progress-bar"></span></div>
               <div id="taking-questions"></div>
-              <div class="taking-actions"><button class="button button-soft" id="clear-answers">Clear responses</button><button class="button button-primary" id="submit-attempt">Submit responses <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"/></svg></button></div>
+              <div class="taking-actions"><button class="button button-soft" id="clear-answers">Clear responses</button><button class="button button-primary" id="submit-attempt">Submit responses <svg class="icon icon-arrow-up-right" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"/></svg></button></div>
             </div>
             <aside class="question-index panel"><h3>Questions</h3><p>Select a number to go to that question.</p><div id="question-jump-list"></div><div class="index-legend"><span><i class="legend-done"></i> Answered</span><span><i></i> Unanswered</span></div></aside>
           </div>
         </section>
 
         <section class="page" id="page-result">
-          <div class="result-page-top"><button class="text-button" id="result-back"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow-left"/></svg> Back to examinations</button><span class="eyebrow">SESSION COMPLETE</span></div>
+          <div class="result-page-top"><button class="text-button" id="result-back"><svg class="icon icon-arrow-left" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-arrow-left"/></svg> Back to examinations</button><span class="eyebrow">SESSION COMPLETE</span></div>
           <div class="result-hero panel"><div class="result-kicker">RESULT</div><div class="result-score" id="result-score">0<span>/0</span></div><div class="result-percent" id="result-percent">0%</div><h1 id="result-message">Result</h1><p id="result-subtitle"></p><div class="result-meter"><span id="result-meter-fill"></span></div></div>
           <div class="result-summary-grid" id="result-summary"></div>
-          <div class="section-heading result-review-heading"><div><div class="eyebrow">ATTEMPT REVIEW</div><h2>Response review</h2></div><button class="button button-outline" id="retake-exam"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-repeat"/></svg> Retake examination</button></div>
+          <div class="section-heading result-review-heading"><div><div class="eyebrow">ATTEMPT REVIEW</div><h2>Response review</h2></div><button class="button button-outline" id="retake-exam"><svg class="icon icon-repeat" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-repeat"/></svg> Retake examination</button></div>
           <div id="result-review"></div>
         </section>
       </div>
@@ -197,8 +198,8 @@
     </main>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <div class="modal-backdrop hidden" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
-    <div class="confirm-dialog"><div class="modal-symbol"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-help"/></svg></div><h2 id="confirm-title">Leave this examination?</h2><p>Your current responses will not be submitted.</p><div class="button-row"><button class="button button-soft" id="confirm-cancel">Continue</button><button class="button button-primary" id="confirm-accept">Leave examination</button></div></div>
+  <div class="modal-backdrop" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="confirm-dialog"><div class="modal-symbol"><svg class="icon icon-help" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-help"/></svg></div><h2 id="confirm-title">Leave this examination?</h2><p>Your current responses will not be submitted.</p><div class="button-row"><button class="button button-soft" id="confirm-cancel">Continue</button><button class="button button-primary" id="confirm-accept">Leave examination</button></div></div>
   </div>
   <script src="script.js"></script>
 </body>
